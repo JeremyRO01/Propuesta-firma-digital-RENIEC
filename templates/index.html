@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Firma Digital — Integración RENIEC</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #EEF2FF;
+  color: #1e1e2e;
+  min-height: 100vh;
+}
+
+/* ── Header ── */
+header {
+  background: linear-gradient(135deg, #1A3A8F 0%, #1D4ED8 100%);
+  color: white;
+  padding: 20px 36px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}
+header .icon { font-size: 36px; }
+header h1   { font-size: 20px; font-weight: 700; }
+header p    { font-size: 12px; opacity: 0.75; margin-top: 3px; }
+
+/* ── Progreso ── */
+.progress-bar {
+  background: white;
+  padding: 0 36px;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #E2E8F0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+.step-item {
+  display: flex;
+  align-items: center;
+  padding: 16px 0;
+  gap: 10px;
+  flex: 1;
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.2s;
+}
+.step-item.active  { opacity: 1; }
+.step-item.done    { opacity: 0.8; }
+.step-item:hover   { opacity: 0.9; }
+.step-circle {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: #E2E8F0;
+  color: #64748B;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s;
+}
+.step-item.active .step-circle { background: #1D4ED8; color: white; }
+.step-item.done   .step-circle { background: #16A34A; color: white; }
+.step-label { font-size: 13px; font-weight: 600; color: #374151; line-height: 1.3; }
+.step-desc  { font-size: 11px; color: #94A3B8; margin-top: 1px; }
+.step-connector {
+  height: 2px;
+  flex: 0 0 40px;
+  background: #E2E8F0;
+  transition: background 0.3s;
+}
+.step-connector.done { background: #16A34A; }
+
+/* ── Contenido ── */
+main { max-width: 860px; margin: 0 auto; padding: 32px 24px; }
+
+/* ── Instrucción ── */
+.instruccion {
+  background: white;
+  border-left: 5px solid #1D4ED8;
+  border-radius: 0 12px 12px 0;
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+}
+.instruccion h2  { font-size: 18px; font-weight: 700; color: #1A3A8F; margin-bottom: 6px; }
+.instruccion p   { font-size: 13px; color: #4B5563; line-height: 1.6; }
+
+/* ── Pasos internos ── */
+.pasos-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 20px;
+}
+.paso-item {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+.paso-num {
+  width: 28px; height: 28px;
+  border-radius: 50%;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-weight: 700;
+  font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.paso-texto strong { font-size: 13px; color: #1e293b; display: block; margin-bottom: 2px; }
+.paso-texto span   { font-size: 12px; color: #64748B; }
+
+/* ── Card ── */
+.card {
+  background: white;
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+  margin-bottom: 18px;
+}
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #374151;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── DNI input ── */
+.dni-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.dni-label { font-size: 14px; font-weight: 600; color: #374151; }
+input[type="text"] {
+  padding: 10px 18px;
+  border: 2px solid #CBD5E1;
+  border-radius: 10px;
+  font-size: 22px;
+  width: 180px;
+  text-align: center;
+  letter-spacing: 4px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+input[type="text"]:focus { border-color: #1D4ED8; }
+
+.hints { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  padding: 5px 14px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 20px;
+  font-size: 12px;
+  color: #1D4ED8;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.chip:hover { background: #DBEAFE; }
+.chip.vencido { background: #FEF2F2; border-color: #FECACA; color: #B91C1C; }
+
+/* ── Botones ── */
+.btn {
+  padding: 11px 26px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-blue    { background: #1D4ED8; color: white; }
+.btn-blue:hover:not(:disabled)   { background: #1A3A8F; transform: translateY(-1px); }
+.btn-green   { background: #0F6E56; color: white; }
+.btn-green:hover:not(:disabled)  { background: #085041; transform: translateY(-1px); }
+.btn-red     { background: #C0392B; color: white; }
+.btn-red:hover:not(:disabled)    { background: #922B21; transform: translateY(-1px); }
+.btn-gray    { background: #6B7280; color: white; }
+.btn-gray:hover:not(:disabled)   { background: #4B5563; }
+.btn-row     { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+textarea {
+  width: 100%;
+  padding: 14px;
+  border: 2px solid #CBD5E1;
+  border-radius: 10px;
+  font-size: 13px;
+  font-family: "SF Mono", "Fira Code", monospace;
+  resize: vertical;
+  outline: none;
+  transition: border-color 0.2s;
+  line-height: 1.7;
+}
+textarea:focus { border-color: #1D4ED8; }
+
+/* ── Resultado ── */
+.result-box {
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin-top: 16px;
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+.result-box.show    { display: block; }
+.result-box.success { background: #F0FDF4; border: 1.5px solid #86EFAC; }
+.result-box.error   { background: #FEF2F2; border: 1.5px solid #FECACA; }
+.result-box.warning { background: #FFFBEB; border: 1.5px solid #FCD34D; }
+
+.result-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+.green { color: #15803D; }
+.red   { color: #B91C1C; }
+.amber { color: #92400E; }
+
+.data-grid {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 7px 12px;
+  font-size: 13px;
+}
+.data-grid .k { font-weight: 600; color: #374151; }
+.data-grid .v { color: #4B5563; word-break: break-all; font-family: "SF Mono", monospace; font-size: 12px; }
+
+/* ── Banner ── */
+.banner-ok {
+  background: #F0FDF4;
+  border: 1px solid #86EFAC;
+  border-radius: 10px;
+  padding: 10px 18px;
+  font-size: 13px;
+  color: #15803D;
+  font-weight: 500;
+  margin-bottom: 18px;
+  display: none;
+}
+.banner-ok.show { display: flex; align-items: center; gap: 10px; }
+
+/* ── Spinner ── */
+.spinner {
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Badge ── */
+.badge { padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+.badge-green { background: #DCFCE7; color: #15803D; }
+.badge-red   { background: #FEE2E2; color: #B91C1C; }
+
+/* ── Flecha siguiente ── */
+.next-btn-wrap { text-align: center; margin-top: 10px; }
+.btn-next {
+  background: none;
+  border: 2px solid #1D4ED8;
+  color: #1D4ED8;
+  border-radius: 10px;
+  padding: 10px 28px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: none;
+}
+.btn-next.show { display: inline-flex; align-items: center; gap: 8px; }
+.btn-next:hover { background: #1D4ED8; color: white; }
+
+/* ── Toast ── */
+#toast {
+  position: fixed;
+  bottom: 28px; right: 28px;
+  background: #1E293B;
+  color: white;
+  padding: 13px 22px;
+  border-radius: 12px;
+  font-size: 13px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.25);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all 0.3s;
+  z-index: 999;
+  max-width: 360px;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+
+/* ── Tabs ocultos ── */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="icon">🔐</div>
+  <div>
+    <h1>Sistema de Firma Digital con Verificación RENIEC</h1>
+    <p>Propuesta de Mejora — Actividad 8 · Seguridad Informática · Demo educativa</p>
+  </div>
+</header>
+
+<!-- Barra de progreso -->
+<div class="progress-bar">
+  <div class="step-item active" id="si1" onclick="irTab(1)">
+    <div class="step-circle" id="sc1">1</div>
+    <div>
+      <div class="step-label">Verificar identidad</div>
+      <div class="step-desc">Consultar RENIEC</div>
+    </div>
+  </div>
+  <div class="step-connector" id="con1"></div>
+  <div class="step-item" id="si2" onclick="irTab(2)">
+    <div class="step-circle" id="sc2">2</div>
+    <div>
+      <div class="step-label">Firmar documento</div>
+      <div class="step-desc">RSA + SHA-256</div>
+    </div>
+  </div>
+  <div class="step-connector" id="con2"></div>
+  <div class="step-item" id="si3" onclick="irTab(3)">
+    <div class="step-circle" id="sc3">3</div>
+    <div>
+      <div class="step-label">Verificar firma</div>
+      <div class="step-desc">Comprobar integridad</div>
+    </div>
+  </div>
+</div>
+
+<main>
+
+<!-- ════════════ TAB 1 ════════════ -->
+<div class="tab-content active" id="tab1">
+
+  <div class="instruccion">
+    <h2>Paso 1 — Verifica tu identidad con RENIEC</h2>
+    <p>Antes de poder firmar cualquier documento, el sistema debe confirmar quién eres. Para eso consulta la base de datos de RENIEC con tu número de DNI. Si el DNI existe y está <strong>vigente</strong>, se habilita la firma digital.</p>
+  </div>
+
+  <div class="pasos-lista">
+    <div class="paso-item">
+      <div class="paso-num">1</div>
+      <div class="paso-texto">
+        <strong>Ingresa tu DNI de 8 dígitos</strong>
+        <span>Escríbelo en el campo o haz clic en uno de los DNIs de prueba de abajo.</span>
+      </div>
+    </div>
+    <div class="paso-item">
+      <div class="paso-num">2</div>
+      <div class="paso-texto">
+        <strong>Haz clic en "Consultar RENIEC"</strong>
+        <span>El sistema simulará una llamada a la API de RENIEC (tardará ~1 segundo simulando la red).</span>
+      </div>
+    </div>
+    <div class="paso-item">
+      <div class="paso-num">3</div>
+      <div class="paso-texto">
+        <strong>Revisa el resultado</strong>
+        <span>Si el DNI es vigente ✓ podrás continuar al paso 2. Si está vencido o no existe, no se podrá firmar.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🪪 Consulta de identidad</div>
+    <div class="dni-row">
+      <span class="dni-label">DNI:</span>
+      <input type="text" id="dniInput" maxlength="8" placeholder="12345678"
+             onkeypress="if(event.key==='Enter') consultarRENIEC()">
+      <button class="btn btn-blue" id="btnReniec" onclick="consultarRENIEC()">
+        🔍 Consultar RENIEC
+      </button>
+    </div>
+    <div style="font-size:12px; color:#94A3B8; margin-bottom:8px;">
+      💡 Haz clic en un DNI de prueba para usarlo directamente:
+    </div>
+    <div class="hints">
+      <span class="chip" onclick="usarDNI('12345678')">12345678 — Juan Pérez ✓</span>
+      <span class="chip" onclick="usarDNI('87654321')">87654321 — María Torres ✓</span>
+      <span class="chip" onclick="usarDNI('11223344')">11223344 — Carlos Vega ✓</span>
+      <span class="chip vencido" onclick="usarDNI('99887766')">99887766 — Ana Mendoza (vencido) ✗</span>
+    </div>
+  </div>
+
+  <div class="result-box" id="r1">
+    <div class="result-title" id="r1t"></div>
+    <div class="data-grid" id="r1d"></div>
+  </div>
+
+  <div class="next-btn-wrap">
+    <button class="btn-next" id="nextBtn1" onclick="irTab(2)">
+      Continuar al Paso 2 — Firmar documento →
+    </button>
+  </div>
+</div>
+
+<!-- ════════════ TAB 2 ════════════ -->
+<div class="tab-content" id="tab2">
+
+  <div class="instruccion">
+    <h2>Paso 2 — Firma el documento</h2>
+    <p>El sistema toma el contenido del documento, calcula su <strong>hash SHA-256</strong> (una huella digital única del texto) y luego cifra ese hash con la <strong>clave privada RSA</strong> de la universidad. El resultado es la firma digital. Si alguien modifica el documento aunque sea un carácter, el hash cambia y la firma queda inválida.</p>
+  </div>
+
+  <div class="pasos-lista">
+    <div class="paso-item">
+      <div class="paso-num">1</div>
+      <div class="paso-texto">
+        <strong>Revisa o edita el documento</strong>
+        <span>Ya hay un certificado de ejemplo. Puedes modificarlo o cargar tu propio archivo .txt.</span>
+      </div>
+    </div>
+    <div class="paso-item">
+      <div class="paso-num">2</div>
+      <div class="paso-texto">
+        <strong>Haz clic en "Firmar documento"</strong>
+        <span>El sistema generará el hash SHA-256 y lo firmará con RSA 2048 bits. También embebe el DNI verificado.</span>
+      </div>
+    </div>
+    <div class="paso-item">
+      <div class="paso-num">3</div>
+      <div class="paso-texto">
+        <strong>Observa el resultado</strong>
+        <span>Verás el hash generado, la firma RSA (en base64) y los metadatos del firmante verificado por RENIEC.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="banner-ok" id="bannerReniec">
+    ✓ <span id="nombreVerif"></span> — identidad verificada por RENIEC
+  </div>
+
+  <div class="card">
+    <div class="card-title">📄 Documento a firmar</div>
+    <textarea id="docTexto" rows="9"></textarea>
+    <div class="btn-row">
+      <button class="btn btn-gray" onclick="document.getElementById('fi').click()">
+        📁 Cargar .txt
+      </button>
+      <input type="file" id="fi" accept=".txt" style="display:none" onchange="cargarArchivo(event)">
+      <button class="btn btn-blue" id="btnFirmar" onclick="firmarDocumento()">
+        ✍️ Firmar documento
+      </button>
+    </div>
+  </div>
+
+  <div class="result-box" id="r2">
+    <div class="result-title" id="r2t"></div>
+    <div class="data-grid" id="r2d"></div>
+  </div>
+
+  <div class="next-btn-wrap">
+    <button class="btn-next" id="nextBtn2" onclick="irTab(3)">
+      Continuar al Paso 3 — Verificar firma →
+    </button>
+  </div>
+</div>
+
+<!-- ════════════ TAB 3 ════════════ -->
+<div class="tab-content" id="tab3">
+
+  <div class="instruccion">
+    <h2>Paso 3 — Verifica la firma del documento</h2>
+    <p>Aquí puedes comprobar si el documento fue alterado después de firmarse. El sistema recalcula el hash del documento y lo compara con el hash original. Si coinciden → la firma es válida. Si alguien modificó el documento → los hashes serán diferentes y la firma quedará inválida.</p>
+  </div>
+
+  <div class="pasos-lista">
+    <div class="paso-item">
+      <div class="paso-num">1</div>
+      <div class="paso-texto">
+        <strong>Verifica el documento original</strong>
+        <span>Haz clic en el botón verde. Debería mostrar firma VÁLIDA porque el documento no fue modificado.</span>
+      </div>
+    </div>
+    <div class="paso-item">
+      <div class="paso-num">2</div>
+      <div class="paso-texto">
+        <strong>Simula una alteración</strong>
+        <span>Escribe cualquier texto diferente en el campo de abajo y haz clic en el botón rojo.</span>
+      </div>
+    </div>
+    <div class="paso-item">
+      <div class="paso-num">3</div>
+      <div class="paso-texto">
+        <strong>Observa la diferencia</strong>
+        <span>El hash del documento alterado será completamente diferente al original → firma INVÁLIDA.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">✅ Verificar documento original</div>
+    <p style="font-size:13px; color:#64748B; margin-bottom:14px;">
+      Verifica el documento exactamente como fue firmado. El resultado debería ser firma válida.
+    </p>
+    <button class="btn btn-green" id="btnVO" onclick="verificarOriginal()">
+      ✅ Verificar documento original (sin cambios)
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">❌ Simular alteración del documento</div>
+    <p style="font-size:13px; color:#64748B; margin-bottom:10px;">
+      Escribe cualquier texto diferente aquí abajo para simular que alguien modificó el documento después de firmarlo:
+    </p>
+    <textarea id="docAlt" rows="4"
+      placeholder="Ejemplo: &quot;El estudiante NO aprobó el curso&quot; — cualquier cambio invalida la firma..."></textarea>
+    <div class="btn-row">
+      <button class="btn btn-red" id="btnVA" onclick="verificarAlterado()">
+        ❌ Verificar documento alterado
+      </button>
+    </div>
+  </div>
+
+  <div class="result-box" id="r3">
+    <div class="result-title" id="r3t"></div>
+    <div class="data-grid" id="r3d"></div>
+    <div id="r3explain" style="margin-top:14px; font-size:13px; color:#4B5563; line-height:1.7; display:none;"></div>
+  </div>
+</div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+const hoy = new Date().toLocaleDateString("es-PE");
+document.getElementById("docTexto").value =
+  `CERTIFICADO ACADÉMICO\n\nLa Universidad Nacional del Santa certifica que el estudiante\nha completado satisfactoriamente el curso de Seguridad Informática\ncon nota aprobatoria.\n\nChimbote, ${hoy}`;
+
+// ── Navegación ────────────────────────────────────
+function irTab(n) {
+  document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+  document.getElementById("tab" + n).classList.add("active");
+  ["si1","si2","si3"].forEach((id,i) => {
+    const el = document.getElementById(id);
+    el.classList.remove("active");
+    if (i+1 === n) el.classList.add("active");
+  });
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+function marcarDone(n) {
+  const si = document.getElementById("si"+n);
+  si.classList.add("done");
+  si.classList.remove("active");
+  document.getElementById("sc"+n).textContent = "✓";
+  if (n < 3) document.getElementById("con"+n).classList.add("done");
+}
+
+// ── Toast ─────────────────────────────────────────
+function toast(msg, ms=3500) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), ms);
+}
+
+// ── Chips ─────────────────────────────────────────
+function usarDNI(dni) {
+  document.getElementById("dniInput").value = dni;
+  document.getElementById("dniInput").focus();
+}
+
+// ── Cargar archivo ────────────────────────────────
+function cargarArchivo(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = ev => document.getElementById("docTexto").value = ev.target.result;
+  r.readAsText(file, "utf-8");
+}
+
+// ── TAB 1: RENIEC ─────────────────────────────────
+async function consultarRENIEC() {
+  const dni = document.getElementById("dniInput").value.trim();
+  if (dni.length !== 8 || isNaN(dni)) {
+    toast("⚠️ El DNI debe tener exactamente 8 dígitos numéricos."); return;
+  }
+  const btn = document.getElementById("btnReniec");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> Consultando RENIEC...`;
+
+  const res  = await fetch("/api/reniec", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({dni})
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.innerHTML = "🔍 Consultar RENIEC";
+
+  const box = document.getElementById("r1");
+  const tit = document.getElementById("r1t");
+  const grd = document.getElementById("r1d");
+  box.className = "result-box show";
+  grd.innerHTML = "";
+
+  if (!data.exito) {
+    box.classList.add("error");
+    tit.className = "result-title red";
+    tit.textContent = "✗ " + (data.error || "DNI no encontrado en RENIEC");
+    return;
+  }
+
+  const d = data.datos;
+  const v = d.estado === "VIGENTE";
+  box.classList.add(v ? "success" : "warning");
+  tit.className = "result-title " + (v ? "green" : "amber");
+  tit.textContent = v ? "✓ Identidad verificada con RENIEC" : "⚠️ DNI encontrado pero VENCIDO — no se puede firmar";
+
+  [["Nombre completo", d.nombre],["DNI", d.dni],["Fecha de nacimiento", d.fecha_nac],
+   ["Departamento", d.departamento],["Estado", `<span class="badge ${v?'badge-green':'badge-red'}">${d.estado}</span>`]
+  ].forEach(([k,val]) => {
+    grd.innerHTML += `<span class="k">${k}</span><span class="v">${val}</span>`;
+  });
+
+  if (v) {
+    marcarDone(1);
+    document.getElementById("nextBtn1").classList.add("show");
+    document.getElementById("bannerReniec").classList.add("show");
+    document.getElementById("nombreVerif").textContent = d.nombre + " (DNI: " + d.dni + ")";
+    toast("✓ Identidad verificada. Haz clic en 'Continuar al Paso 2' para firmar.", 4000);
+  }
+}
+
+// ── TAB 2: Firmar ─────────────────────────────────
+async function firmarDocumento() {
+  const contenido = document.getElementById("docTexto").value.trim();
+  if (!contenido) { toast("⚠️ El documento está vacío."); return; }
+
+  const btn = document.getElementById("btnFirmar");
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> Generando hash y firma...`;
+
+  const res  = await fetch("/api/firmar", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({contenido})
+  });
+  const data = await res.json();
+  btn.disabled = false;
+  btn.innerHTML = "✍️ Firmar documento";
+
+  const box = document.getElementById("r2");
+  const tit = document.getElementById("r2t");
+  const grd = document.getElementById("r2d");
+  box.className = "result-box show";
+  grd.innerHTML = "";
+
+  if (!data.exito) {
+    box.classList.add("error");
+    tit.className = "result-title red";
+    tit.textContent = "✗ " + data.error;
+    return;
+  }
+
+  box.classList.add("success");
+  tit.className = "result-title green";
+  tit.textContent = "✓ Documento firmado correctamente con RSA-2048 + SHA-256";
+
+  [["Firmante (RENIEC)", data.firmante],["DNI verificado", data.dni],
+   ["Hash SHA-256", data.hash],["Firma RSA (base64)", data.firma],["Fecha de firma", data.fecha]
+  ].forEach(([k,val]) => {
+    grd.innerHTML += `<span class="k">${k}</span><span class="v">${val}</span>`;
+  });
+
+  marcarDone(2);
+  document.getElementById("nextBtn2").classList.add("show");
+  toast("✓ Documento firmado. Haz clic en 'Continuar al Paso 3' para verificar.", 4000);
+}
+
+// ── TAB 3: Verificar ──────────────────────────────
+async function verificarOriginal() {
+  await _verificar(null);
+}
+async function verificarAlterado() {
+  const alt = document.getElementById("docAlt").value.trim();
+  if (!alt) { toast("⚠️ Escribe texto diferente para simular la alteración."); return; }
+  await _verificar(alt);
+}
+
+async function _verificar(contenido) {
+  const btnO = document.getElementById("btnVO");
+  const btnA = document.getElementById("btnVA");
+  btnO.disabled = btnA.disabled = true;
+
+  const res  = await fetch("/api/verificar", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(contenido ? {contenido} : {})
+  });
+  const data = await res.json();
+  btnO.disabled = btnA.disabled = false;
+
+  const box  = document.getElementById("r3");
+  const tit  = document.getElementById("r3t");
+  const grd  = document.getElementById("r3d");
+  const exp  = document.getElementById("r3explain");
+  box.className = "result-box show";
+  grd.innerHTML = "";
+  exp.style.display = "block";
+
+  if (!data.exito) {
+    box.classList.add("error");
+    tit.className = "result-title red";
+    tit.textContent = "✗ " + data.error;
+    exp.style.display = "none";
+    return;
+  }
+
+  box.classList.add(data.valida ? "success" : "error");
+  tit.className = "result-title " + (data.valida ? "green" : "red");
+  tit.textContent = data.valida
+    ? "✓ FIRMA VÁLIDA — El documento es íntegro y no fue alterado"
+    : "✗ FIRMA INVÁLIDA — El documento fue modificado después de firmarse";
+
+  [["Hash del documento actual", data.hash_actual],
+   ["Hash original (al firmar)",  data.hash_orig],
+   ["¿Los hashes coinciden?",     data.coinciden ? "✓ Sí — documento intacto" : "✗ No — documento alterado"],
+   ["Firmante original",          data.firmante]
+  ].forEach(([k,val]) => {
+    grd.innerHTML += `<span class="k">${k}</span><span class="v">${val}</span>`;
+  });
+
+  exp.textContent = data.valida
+    ? "Los dos hashes son idénticos, lo que confirma que el documento no fue modificado desde que se firmó. La firma RSA también fue verificada exitosamente con la clave pública de la universidad."
+    : "Los hashes son diferentes porque el contenido del documento cambió. Incluso un solo carácter modificado produce un hash completamente distinto (efecto avalancha del SHA-256), lo que hace imposible falsificar documentos firmados.";
+
+  if (data.valida) marcarDone(3);
+}
+</script>
+</body>
+</html>
